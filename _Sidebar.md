@@ -1,0 +1,5 @@
+- [Home](Home)
+- [Getting Started](Getting-Started)
+- [Architecture](Architecture)
+- [README (API reference)](https://github.com/nathanpond/Epistrel#readme)
+- [Design docs](https://github.com/nathanpond/Epistrel/tree/main/docs)
