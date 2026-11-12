@@ -1,66 +1,120 @@
 # Getting Started
 
-This page covers running the engine and working on it. The [README](https://github.com/nathanpond/Epistrel#readme) has the full API walkthrough, including a first story and turn played with `curl`.
+This page gets you from zero to a running engine, then covers how to work on the code. If you want to play a first story with `curl`, the [README](https://github.com/nathanpond/Epistrel#readme) walks you through it.
+
+---
 
 ## Run it with Docker
 
+This is the quickest way in. You get the engine and a database in one go.
+
 ```bash
-docker compose up            # Engine + PostgreSQL 16/pgvector; migrates, then serves http://localhost:8000
-curl localhost:8000/health   # status ok, with database and worker checks
-docker compose down -v       # stop and drop the database volume
+docker compose up            # starts the engine + PostgreSQL 16 with pgvector, migrates, serves http://localhost:8000
+curl localhost:8000/health   # should say "ok", with database and worker checks
+docker compose down -v       # stops everything and deletes the database volume
 ```
 
-The compose file's database password, service credential and config key are dev-only defaults. Set `EPISTREL_DATABASE_URL`, `EPISTREL_SERVICE_CREDENTIALS` and `EPISTREL_CONFIG_KEY` yourself for anything but local use. Every route needs the credential except `GET /health`, `/metrics`, `/openapi.json`, `/docs`, `/redoc` and media content fetched with a signed URL (`epistrel.api.auth.EXEMPT_ROUTES`, `SIGNED_ROUTES`). Every mutating call also sends `X-Epistrel-Principal`.
+**Before you use this anywhere but your own machine:** the compose file comes with throwaway values for the database password, the service credential and the config key. Set your own `EPISTREL_DATABASE_URL`, `EPISTREL_SERVICE_CREDENTIALS` and `EPISTREL_CONFIG_KEY`.
 
-The container runs in `all` mode: the API plus `EPISTREL_WORKER_CONCURRENCY` worker loops (default 2, `epistrel.config`, `worker_concurrency`) in one process. `epistrel serve --mode api` and `epistrel serve --mode worker` split them. Postgres is the only infrastructure; there is no broker, cache or scheduler.
+**About authentication.** Every API call needs the service credential, with a few exceptions:
+
+- the open routes: `GET /health`, `/metrics`, `/openapi.json`, `/docs` and `/redoc`;
+- media fetched through a signed URL.
+
+The full list lives in `epistrel.api.auth` (`EXEMPT_ROUTES`, `SIGNED_ROUTES`). Calls that change something also send an `X-Epistrel-Principal` header, which says who's acting.
+
+**One process or two.** The container runs everything in one process: the API plus a couple of background worker loops (`EPISTREL_WORKER_CONCURRENCY`, default 2). Image jobs have their own cap (`EPISTREL_IMAGE_WORKER_CONCURRENCY`, default 2), so a slow image never holds up a turn. For a bigger setup, run `epistrel serve --mode api` and `epistrel serve --mode worker` separately.
+
+Postgres is the only thing Epistrel depends on. There's no message broker, cache or scheduler to set up.
+
+**Want the latest unreleased code?** Pull `ghcr.io/nathanpond/epistrel:edge`. It tracks `main`, so it has M8 and M9 in it, but it can break without warning. The latest release is `ghcr.io/nathanpond/epistrel:0.2.0`, also tagged `0.2`, `0` and `latest`.
+
+---
 
 ## Point it at a model
 
-Epistrel runs no model itself. Every call goes to an OpenAI-compatible endpoint (LM Studio, Ollama, vLLM or a hosted provider), configured at runtime per purpose with `PUT /admin/model-config/{purpose}` and `PUT /admin/model-config/{purpose}/api-key`. Every purpose falls back to `default`, so one entry configures them all. From inside the container, a server on the host is `host.docker.internal`.
+Epistrel never runs a model itself. Every call goes out to an OpenAI-compatible server that you choose: LM Studio, Ollama, vLLM, or a hosted provider.
 
-To check an endpoint directly:
+You set the model up at runtime, per "purpose" (generation, guardrail checks, summaries, and so on):
+
+```bash
+PUT /admin/model-config/{purpose}           # base URL, model, parameters
+PUT /admin/model-config/{purpose}/api-key   # the key (stored encrypted, never shown again)
+```
+
+Every purpose falls back to `default`, so setting `default` alone is enough to get going. If the model server runs on your machine and Epistrel runs in Docker, the address is `host.docker.internal`.
+
+**To check that a model server answers**, before you wire it in:
 
 ```bash
 uv run python -m epistrel.tools.model_probe generation "Say hello" \
     --base-url http://localhost:1234/v1 --model <loaded model> --api-key lm-studio
 ```
 
-`EPISTREL_MODEL_ADAPTER=stub` swaps in a deterministic stub that needs no endpoint. CI uses it for everything except the live-model runs.
+**No model handy?** Set `EPISTREL_MODEL_ADAPTER=stub`. You get a predictable fake model that needs nothing. CI uses it for everything except the runs against real models.
 
-## Develop without Docker
+**Images** need an image adapter configured as well. The bundled one talks to OpenRouter. Without it, the image routes answer `not_configured`.
 
-You need [uv](https://docs.astral.sh/uv/) and Python 3.14, the single supported version (ADR-148).
+---
+
+## Work on it without Docker
+
+You'll need [uv](https://docs.astral.sh/uv/) and Python 3.14, the only version we support (ADR-148).
 
 ```bash
-uv sync                                       # create .venv and install dependencies
-cp .env.example .env                          # then set EPISTREL_DATABASE_URL and EPISTREL_SERVICE_CREDENTIALS
-uv run --env-file .env alembic upgrade head   # bring the database to the current schema
+uv sync                                       # makes .venv and installs everything
+cp .env.example .env                          # then fill in EPISTREL_DATABASE_URL and EPISTREL_SERVICE_CREDENTIALS
+uv run --env-file .env alembic upgrade head   # brings your database up to date
 uv run --env-file .env epistrel serve         # http://127.0.0.1:8000
 ```
 
+---
+
 ## Tests and checks
 
-```bash
-uv run pytest                 # unit + integration
-uv run ruff check
-uv run ruff format --check
-uv run mypy                   # strict
-uv run lint-imports           # epistrel.core must not import orchestrator or api
-```
-
-Integration tests (marker `integration`) need PostgreSQL. They start a throwaway container through testcontainers when Docker is available, or use `EPISTREL_TEST_DATABASE_URL` when it is set (`tests/conftest.py`). Several suites are deselected unless you name their marker with `-m`: `live_model` (needs `EPISTREL_LIVE_BASE_URL`, `_MODEL` and `_API_KEY`), `redteam_long`, `perf_long`, `perf_weekly`, `perf_capacity`, `soak` and `smoke`. `pyproject.toml` (`[tool.pytest.ini_options]`) describes each one. `chaos`, `perf`, `redteam`, `soak` and the release workflows under `.github/workflows/` run them on a schedule or before publishing.
-
-CI (`.github/workflows/ci.yml`) also runs the milestone gates and checks generated documents for staleness:
+The everyday set:
 
 ```bash
-uv run python -m tools.gates check-assignment
-uv run python -m tools.gates check-parts --json   # writes build/parts.json, which check-lexicon reads
-uv run python -m tools.gates check-lexicon
-uv run python -m tools.gates check-traceability
-uv run python -m tools.gates check-deps
-uv run python -m tools.gates check-licenses
-uv run python -m epistrel.tools.guarantees --check
-uv run python -m epistrel.tools.openapi --check
+uv run pytest                 # unit and integration tests
+uv run ruff check             # lint
+uv run ruff format --check    # formatting
+uv run mypy                   # types (strict)
+uv run lint-imports           # the core layer must not import the orchestrator or the API
 ```
 
-`check-deps` and `check-licenses` enforce two of the project's invariants: no model runtime and no broker, cache or scheduler client among runtime dependencies, and an Apache-2.0-compatible license on each one. The test-part checks enforce that every requirement and every test part belongs to exactly one milestone (`docs/04-testing-plan.md` §13, `tests/README.md`).
+**Fair warning: the full suite is big.** Run start to finish on one machine, it takes many hours. CI splits it into parallel shards and finishes in roughly 40 to 60 minutes. While you work, run the tests for the area you touched, and let CI run the rest.
+
+**The database.** Integration tests (marker `integration`) need PostgreSQL. If Docker is running, they start a throwaway database for you. If you'd rather use your own, set `EPISTREL_TEST_DATABASE_URL` (see `tests/conftest.py`).
+
+**Opt-in suites.** Some suites only run when you ask for them by marker with `-m`:
+
+- `live_model` runs against a real model; it needs `EPISTREL_LIVE_BASE_URL`, `EPISTREL_LIVE_MODEL` and `EPISTREL_LIVE_API_KEY`.
+- `redteam_long`, `perf_long`, `perf_weekly`, `perf_capacity`, `soak` and `smoke` are the slow ones.
+
+`pyproject.toml` describes each marker under `[tool.pytest.ini_options]`. The scheduled workflows in `.github/workflows/` run these on their own timetable: chaos, perf, red-team and soak.
+
+**The milestone gates.** CI also checks that the design docs, the tests and the code still agree:
+
+```bash
+uv run python -m tools.gates check-assignment      # every requirement belongs to exactly one milestone
+uv run python -m tools.gates check-parts           # every test part names a valid milestone and requirement
+uv run python -m tools.gates check-lexicon         # no test uses a feature from a later milestone
+uv run python -m tools.gates check-traceability    # the testing plan matches the requirements and the code
+uv run python -m tools.gates check-deps            # no model runtime, broker, cache or scheduler sneaks in
+uv run python -m tools.gates check-licenses        # every dependency has an Apache-2.0-compatible license
+```
+
+`uv run python -m tools.gates --help` lists a few more architecture checks.
+
+**Generated docs.** CI also checks these are up to date. Run them without `--check` to regenerate:
+
+```bash
+uv run python -m epistrel.tools.openapi --check          # docs/openapi.json
+uv run python -m epistrel.tools.guarantees --check       # docs/guarantees.md
+uv run python -m epistrel.tools.model_guide --check      # docs/models.md (the model guide)
+uv run python -m epistrel.tools.capability_map --check   # docs/capability-map.md
+uv run python -m epistrel.tools.predicates --check       # docs/predicates.md
+uv run python -m epistrel.evals --check                  # docs/evals/INDEX.md
+```
+
+`check-deps` and `check-licenses` enforce two of the project's hard rules: no model runtime or infrastructure client among the dependencies, and nothing with a GPL-style license. The test-part checks enforce a third: every requirement and every test belongs to exactly one milestone. `docs/04-testing-plan.md` §13 and `tests/README.md` explain how that works.

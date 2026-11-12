@@ -1,27 +1,88 @@
 # Epistrel Engine
 
-Epistrel is a viewpoint-aware memory engine for character/actor GenAI: it tracks what each character knows and believes, and how characters stand in relation to one another and the truth. This repository is the service (Engine Core + Orchestrator). It has no UI; the human-facing test harness is [Epistrel-Console](https://github.com/nathanpond/Epistrel-Console).
+Epistrel is a memory engine for AI characters. It keeps track of what each character knows, what they believe (including things that aren't true), and how they relate to each other and to what actually happened in the story.
 
-The authoritative design is in the repository's [`docs/`](https://github.com/nathanpond/Epistrel/tree/main/docs) folder: the whitepaper, architecture, requirements (stable `FR-`/`NFR-` IDs), testing plan and ADR log. The [README](https://github.com/nathanpond/Epistrel#readme) is the reference for the API surface and configuration. This wiki is the shorter orientation.
+This repo is the engine itself: one FastAPI service with no user interface. If you want to poke at it by hand, use [Epistrel-Console](https://github.com/nathanpond/Epistrel-Console), our test harness.
+
+**Where to look for what:**
+
+- **This wiki** gives you the short version: what works, how to run it, and how it's put together.
+- **The [README](https://github.com/nathanpond/Epistrel#readme)** is the API and configuration reference.
+- **The [`docs/`](https://github.com/nathanpond/Epistrel/tree/main/docs) folder** is the full design: the whitepaper, architecture, requirements, testing plan and decision log. When this wiki and `docs/` disagree, `docs/` wins.
+
+---
 
 ## Where things stand
 
-Milestones M0–M7 are closed (M7 on 2026-11-06), and `[tool.epistrel.gates] current_milestone` in `pyproject.toml` is 7. **v0.2.0 shipped on 2026-11-06 and covers M2–M7** ([release](https://github.com/nathanpond/Epistrel/releases/tag/v0.2.0)). M8 (images, plus a set of carried fixes) is next.
+*Updated 2026-11-11.*
 
-What works today, on `main`:
+- **Built and verified: M0 through M9.** M8 (images) closed on 2026-11-09 and M9 (consumer requests) on 2026-11-11.
+- **Released: v0.2.0** ([release notes](https://github.com/nathanpond/Epistrel/releases/tag/v0.2.0), 2026-11-06). It covers M2–M7. **M8 and M9 aren't in a release yet.** For those you need the `edge` image, which tracks `main` and can break.
+- **Up next: M10, bug fixes and testing.** It's fully planned: 37 stories under four epics (#860–#863). The biggest change is giving every story its own slice of the memory table, so a story's memory search never wades through other stories' memories (#784).
 
-- Two seeded engine profiles. **Lite** runs one generation call per turn over a rolling summary and recent messages. **Structured** adds propositions, a bitemporal canon, memory tiers with hybrid retrieval, verification and repair of the claims detected in a reply, per-character knowledge partitions, beliefs, perception routing and multi-character renders. The **Standard/Full/Max** presets build on Structured; they are certified on one model so far (`claude-haiku-5-5`). [Architecture](Architecture) has the as-built picture.
-- The catalog (characters, scenarios, companions), personas, media, ratings and guardrails, ownership and offboarding, message feedback, and right-to-be-forgotten erasure.
-- Story States, the world clock and scheduled events, external-data providers, and write-capable effects with a staged lifecycle and outbox (M6).
-- Natural-language history rewrite, directives and amendments, profile switching with backfill, pruning, and story export/import (M7).
-- Every model call goes to an external OpenAI-compatible endpoint you configure; Epistrel runs no model of its own.
+---
 
-What does not work yet, or is known to fall short:
+## What works today
 
-- Images and the as-recorded history view are M8. `GET /engine-profiles/schema` lists what this deployment has actually delivered.
-- Several model-bound quality floors miss on the local reference model tier and were moved to M9: Performance tuning (ADR-164, ADR-166). They are NFR-QUAL-2 (false-contradiction rate), NFR-QUAL-3 (consolidation faithfulness), NFR-QUAL-4 (seed variance on recall/precision), NFR-QUAL-7 (generation conformance) and NFR-QUAL-14. The engine-side causes were fixed in M4; the remaining misses depend on the model.
-- On the local reference tier, a three-character sequential turn does not fit the matrix's 300 s deadline (#588, planned for M9).
-- The newest release is v0.2.0 (2026-11-06): `ghcr.io/nathanpond/epistrel:0.2.0` (also `0.2`, `0`, `latest`; amd64 and arm64). The `edge` image (`ghcr.io/nathanpond/epistrel:edge`) tracks `main` and is unstable.
+Everything below is on `main`.
+
+**Two ways to run a story**
+
+- **Lite** makes one model call per turn. It keeps a rolling summary of the conversation plus the most recent messages.
+- **Structured** is the full engine:
+  - it turns claims into facts and keeps a timeline of what was true when;
+  - it holds memories in tiers, searched by keywords and by meaning;
+  - it checks what the model wrote, and repairs it if needed;
+  - every character gets a private set of knowledge and beliefs;
+  - several characters can take part in one turn, each seeing only what they could see.
+- **The Standard, Full and Max presets** are ready-made Structured setups.
+
+**The world around a story**
+
+- Story states, a world clock, scheduled events, and outside data feeds.
+- Actions that reach the outside world, with a safe, staged commit (M6).
+
+**History you can change**
+
+- Rewrite history in plain language, steer a turn with directives, and amend earlier facts.
+- Switch a story's profile mid-story, with a backfill that catches the old turns up.
+- Prune old history, and export or import a whole story (M7).
+
+**Images (M8)**
+
+- Generate images for catalog characters, scenarios and story scenes. This goes through the bundled OpenRouter adapter, or any adapter behind the same interface.
+- Every image goes through safety checks.
+- Image usage and cost reports.
+
+**For apps built on Epistrel (M9)**
+
+- **Your own model "purposes".** Register a named prompt template with an output schema (`/admin/purposes`) and call it with or without a story. These calls go through the same guardrails, content ratings and minors policy as everything else.
+- **Images of people who aren't in any story** (`/subject-images`), such as a game's player portraits.
+- **Bigger casts.** The operator sets the limit: 50 by default, up to 200.
+- **Benching.** Take a character out of play without losing their memories, and bring them back later.
+
+**The basics**
+
+- A catalog of characters and scenarios, personas, media, ratings and guardrails.
+- Ownership, offboarding and message feedback.
+- Right-to-be-forgotten erasure.
+
+**One rule that never bends:** every model call goes to an outside, OpenAI-compatible endpoint that you configure. Epistrel never runs a model itself.
+
+---
+
+## What doesn't work yet, or falls short
+
+We'd rather you hear it here than find out the hard way.
+
+- **No preset is certified on `main` right now.** Standard, Full and Max were certified on `claude-haiku-5-5` in M7. M8 changed every preset's fingerprint (#760), which voided those records ([`docs/evals/INDEX.md`](https://github.com/nathanpond/Epistrel/blob/main/docs/evals/INDEX.md)). Re-certification is planned for M11 (#818, #819).
+- **Some quality targets still miss on real models.** False contradictions, summary faithfulness, run-to-run variance and instruction following all fall short. Those are model problems, not engine bugs, so they belong to M11, the performance-tuning milestone (#747, #748, #749 and friends).
+- **The image checker isn't certified.** With `claude-haiku-5-5` as the checker, the nudity check missed nothing, but it flagged 9.8% of clean images, against a 10% limit. That counts as a fail, because the rule adds the run-to-run spread before comparing (9.8% + 0.8% is over 10%). The minors check can only be certified by an outside attestation, so for now it's an uncertified backstop (ADR-182).
+- **Retrieval is slower on GitHub's runners than our budget allows.** At 50,000 memories, a search takes about 290 ms against a 150 ms budget. On a local Mac it took about 119 ms ([`docs/perf.md`](https://github.com/nathanpond/Epistrel/blob/main/docs/perf.md)). M10 brings the runner figure down to 200 ms (#868), and treats runner numbers as reported, not pass/fail (#793).
+- **Our local reference model is too slow for one case.** A three-character turn doesn't finish within 300 seconds there (#588, M11).
+- **A few tests fail at random.** The worst one stopped the `edge` image from publishing for the last M9 merge. M10 fixes the known ones and then hunts for more (#834, #816, #864).
+
+---
 
 ## Milestones
 
@@ -35,15 +96,19 @@ What does not work yet, or is known to fall short:
 | M5: Character knowledge & multi-character play | done | [milestone/6](https://github.com/nathanpond/Epistrel/milestone/6) |
 | M6: The world | done | [milestone/7](https://github.com/nathanpond/Epistrel/milestone/7) |
 | M7: History, profiles & portability | done | [milestone/8](https://github.com/nathanpond/Epistrel/milestone/8) |
-| M8: Images | next | [milestone/9](https://github.com/nathanpond/Epistrel/milestone/9) |
-| M9: Performance tuning | planned | [milestone/12](https://github.com/nathanpond/Epistrel/milestone/12) |
-| M10: Bug fixes & testing | planned | [milestone/10](https://github.com/nathanpond/Epistrel/milestone/10) |
-| M11: Audit | planned | [milestone/11](https://github.com/nathanpond/Epistrel/milestone/11) |
+| M8: Images | done | [milestone/9](https://github.com/nathanpond/Epistrel/milestone/9) |
+| M9: Consumer requests | done | [milestone/14](https://github.com/nathanpond/Epistrel/milestone/14) |
+| M10: Bug fixes & testing | next | [milestone/10](https://github.com/nathanpond/Epistrel/milestone/10) |
+| M11: Performance tuning | planned | [milestone/12](https://github.com/nathanpond/Epistrel/milestone/12) |
+| M12: Audit | planned | [milestone/11](https://github.com/nathanpond/Epistrel/milestone/11) |
+| v2 | planned | [milestone/13](https://github.com/nathanpond/Epistrel/milestone/13) |
 
-M2–M7 shipped in v0.2.0. M11 has no audit run yet.
+The milestones were renumbered on 2026-11-09 (ADR-184), so that performance tuning comes after bug fixes and the audit comes last. That's why the link numbers don't line up with the names.
 
-## Pages
+---
 
-- [Getting Started](Getting-Started): run it, point it at a model, develop and test locally
-- [Architecture](Architecture): the as-built shape and the decisions behind it
-- Planning: [Issues](https://github.com/nathanpond/Epistrel/issues) and [Milestones](https://github.com/nathanpond/Epistrel/milestones)
+## More pages
+
+- **[Getting Started](Getting-Started):** run the engine, point it at a model, and work on it locally.
+- **[Architecture](Architecture):** how the engine is built, and why.
+- **Planning:** [issues](https://github.com/nathanpond/Epistrel/issues) and [milestones](https://github.com/nathanpond/Epistrel/milestones) on GitHub.
