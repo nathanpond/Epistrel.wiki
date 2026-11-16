@@ -16,9 +16,9 @@ This repo is the engine itself: one FastAPI service with no user interface. If y
 
 *Updated 2026-11-11.*
 
-- **Built and verified: M0 through M9.** M8 (images) closed on 2026-11-09 and M9 (consumer requests) on 2026-11-11.
-- **Released: v0.2.0** ([release notes](https://github.com/nathanpond/Epistrel/releases/tag/v0.2.0), 2026-11-06). It covers M2–M7. **M8 and M9 aren't in a release yet.** For those you need the `edge` image, which tracks `main` and can break.
-- **Up next: M10, bug fixes and testing.** It's fully planned: 37 stories under four epics (#860–#863). The biggest change is giving every story its own slice of the memory table, so a story's memory search never wades through other stories' memories (#784).
+- **Built and verified: M0 through M10.** M8 (images) closed on 2026-11-09, M9 (consumer requests) on 2026-11-11 and M10 (bug fixes and testing) on 2026-11-16.
+- **Released: v0.3.0** ([release notes](https://github.com/nathanpond/Epistrel/releases/tag/v0.3.0), 2026-11-16). It covers M8–M10 and is the `latest` image. Three known issues ship with it: #930, #931 and #924. v0.2.0 covered M2–M7.
+- **Up next: M11, performance tuning.** It isn't planned in detail yet. It takes the model-side quality and speed gaps, such as the eval misses on `claude-haiku-5-5` (#735, #747–#750).
 
 ---
 
@@ -98,8 +98,8 @@ We'd rather you hear it here than find out the hard way.
 | M7: History, profiles & portability | done | [milestone/8](https://github.com/nathanpond/Epistrel/milestone/8) |
 | M8: Images | done | [milestone/9](https://github.com/nathanpond/Epistrel/milestone/9) |
 | M9: Consumer requests | done | [milestone/14](https://github.com/nathanpond/Epistrel/milestone/14) |
-| M10: Bug fixes & testing | next | [milestone/10](https://github.com/nathanpond/Epistrel/milestone/10) |
-| M11: Performance tuning | planned | [milestone/12](https://github.com/nathanpond/Epistrel/milestone/12) |
+| M10: Bug fixes & testing | done | [milestone/10](https://github.com/nathanpond/Epistrel/milestone/10) |
+| M11: Performance tuning | next | [milestone/12](https://github.com/nathanpond/Epistrel/milestone/12) |
 | M12: Audit | planned | [milestone/11](https://github.com/nathanpond/Epistrel/milestone/11) |
 | v2 | planned | [milestone/13](https://github.com/nathanpond/Epistrel/milestone/13) |
 
