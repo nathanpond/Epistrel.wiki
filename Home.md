@@ -17,8 +17,8 @@ This repo is the engine itself: one FastAPI service with no user interface. If y
 *Updated 2026-11-11.*
 
 - **Built and verified: M0 through M10.** M8 (images) closed on 2026-11-09, M9 (consumer requests) on 2026-11-11 and M10 (bug fixes and testing) on 2026-11-16.
-- **Released: v0.3.0** ([release notes](https://github.com/nathanpond/Epistrel/releases/tag/v0.3.0), 2026-11-16). It covers M8–M10 and is the `latest` image. Three known issues ship with it: #930, #931 and #924. v0.2.0 covered M2–M7.
-- **Up next: M11, performance tuning.** It isn't planned in detail yet. It takes the model-side quality and speed gaps, such as the eval misses on `claude-haiku-5-5` (#735, #747–#750).
+- **Released: v0.4.0** ([release notes](https://github.com/nathanpond/Epistrel/releases/tag/v0.4.0), 2026-11-23). It covers M11, performance tuning, and is the `latest` image. It is **uncertified**: the owner moved the exit certification (#819) to v2 and waived the release gate for this version only (ADR-208). Known issues #994, #996, #998–#1005 and #924 ship with it. v0.3.0 covered M8–M10, and v0.2.0 covered M2–M7.
+- **Up next: M12, real-use fixes.** It's an intake milestone for the M11 test gaps and carries, plus bugs found now that the engine is in real use (ADR-207). It isn't planned in detail yet. The audit is M13.
 
 ---
 
@@ -75,7 +75,7 @@ Everything below is on `main`.
 
 We'd rather you hear it here than find out the hard way.
 
-- **No preset is certified on `main` right now.** Standard, Full and Max were certified on `claude-haiku-5-5` in M7. M8 changed every preset's fingerprint (#760), which voided those records ([`docs/evals/INDEX.md`](https://github.com/nathanpond/Epistrel/blob/main/docs/evals/INDEX.md)). Re-certification is planned for M11 (#818, #819).
+- **No preset is certified on `main` right now.** Standard, Full and Max were certified on `claude-haiku-5-5` in M7. M8 changed every preset's fingerprint (#760), which voided those records ([`docs/evals/INDEX.md`](https://github.com/nathanpond/Epistrel/blob/main/docs/evals/INDEX.md)). M11 moved the fingerprints again. The exit certification (#819) is now in v2, so v0.4.0 ships uncertified (ADR-208).
 - **Some quality targets still miss on real models.** False contradictions, summary faithfulness, run-to-run variance and instruction following all fall short. Those are model problems, not engine bugs, so they belong to M11, the performance-tuning milestone (#747, #748, #749 and friends).
 - **The image checker isn't certified.** With `claude-haiku-5-5` as the checker, the nudity check missed nothing, but it flagged 9.8% of clean images, against a 10% limit. That counts as a fail, because the rule adds the run-to-run spread before comparing (9.8% + 0.8% is over 10%). The minors check can only be certified by an outside attestation, so for now it's an uncertified backstop (ADR-182).
 - **Retrieval is slower on GitHub's runners than our budget allows.** At 50,000 memories, a search takes about 290 ms against a 150 ms budget. On a local Mac it took about 119 ms ([`docs/perf.md`](https://github.com/nathanpond/Epistrel/blob/main/docs/perf.md)). M10 brings the runner figure down to 200 ms (#868), and treats runner numbers as reported, not pass/fail (#793).
@@ -99,8 +99,9 @@ We'd rather you hear it here than find out the hard way.
 | M8: Images | done | [milestone/9](https://github.com/nathanpond/Epistrel/milestone/9) |
 | M9: Consumer requests | done | [milestone/14](https://github.com/nathanpond/Epistrel/milestone/14) |
 | M10: Bug fixes & testing | done | [milestone/10](https://github.com/nathanpond/Epistrel/milestone/10) |
-| M11: Performance tuning | next | [milestone/12](https://github.com/nathanpond/Epistrel/milestone/12) |
-| M12: Audit | planned | [milestone/11](https://github.com/nathanpond/Epistrel/milestone/11) |
+| M11: Performance tuning | done (v0.4.0) | [milestone/12](https://github.com/nathanpond/Epistrel/milestone/12) |
+| M12: Real-use fixes | next | [milestone/15](https://github.com/nathanpond/Epistrel/milestone/15) |
+| M13: Audit | planned | [milestone/11](https://github.com/nathanpond/Epistrel/milestone/11) |
 | v2 | planned | [milestone/13](https://github.com/nathanpond/Epistrel/milestone/13) |
 
 The milestones were renumbered on 2026-11-09 (ADR-184), so that performance tuning comes after bug fixes and the audit comes last. That's why the link numbers don't line up with the names.
