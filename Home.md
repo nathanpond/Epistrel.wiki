@@ -17,10 +17,10 @@ This repo is the engine itself: one FastAPI service with no user interface. If y
 *Updated 2026-11-11.*
 
 - **Built and verified: M0 through M10.** M8 (images) closed on 2026-11-09, M9 (consumer requests) on 2026-11-11 and M10 (bug fixes and testing) on 2026-11-16.
-- **Released: v0.4.2** ([release notes](https://github.com/nathanpond/Epistrel/releases/tag/v0.4.2), 2026-11-26). It is an intermediate release of the M12 real-use fixes made so far: subject-image prompts and references, multi-character replies, fewer safe-fallback lines, player-message memories, the world-clock 422 and others. It is the `latest` image and ships uncertified under an ADR-208 waiver, as v0.4.0 and v0.4.1 did. M12 is still open, so it is not verified as a whole.
+- **Released: v0.4.3** ([release notes](https://github.com/nathanpond/Epistrel/releases/tag/v0.4.3), 2026-11-27). It is the next intermediate release of the M12 real-use fixes. Since v0.4.2 it adds the outcome-step recheck, names for newly introduced places, narrator kinds under an author direction and believe-step cites that resolve, plus test-only hardening. `/n8-verify M12` round 9 passed on its code. It is the `latest` image and ships uncertified under an ADR-208 waiver, as v0.4.0–v0.4.2 did. M12 is still open, so it is not closed as a whole.
 - **Earlier: v0.4.1** ([release notes](https://github.com/nathanpond/Epistrel/releases/tag/v0.4.1), 2026-11-23). It is a patch for #1009: structured calls to api.anthropic.com failed for large nested schemas. It ships uncertified under an ADR-208 waiver, as v0.4.0 did.
 - **Released: v0.4.0** ([release notes](https://github.com/nathanpond/Epistrel/releases/tag/v0.4.0), 2026-11-23). It covers M11, performance tuning. It is **uncertified**: the owner moved the exit certification (#819) to v2 and waived the release gate for this version only (ADR-208). Known issues #994, #996, #998–#1005 and #924 ship with it. v0.3.0 covered M8–M10, and v0.2.0 covered M2–M7.
-- **In progress: M12, real-use fixes.** It holds the M11 test gaps and carries, plus bugs found now that the engine is in real use (ADR-207). Most of it shipped in v0.4.2. What remains is missing tests found in verification (#1047–#1054) and a few items awaiting triage. The audit is M13.
+- **In progress: M12, real-use fixes.** It holds the M11 test gaps and carries, plus bugs found now that the engine is in real use (ADR-207). Verification round 9 passed, and the milestone stays open for more fix rounds. Open: #1043 (an owner decision on the shared repair budget), #1071 and #1064 (guard and hardening gaps, not blocking). The audit is M13.
 
 ---
 
@@ -77,7 +77,7 @@ Everything below is on `main`.
 
 We'd rather you hear it here than find out the hard way.
 
-- **No preset is certified on `main` right now.** Standard, Full and Max were certified on `claude-haiku-5-5` in M7. M8 changed every preset's fingerprint (#760), which voided those records ([`docs/evals/INDEX.md`](https://github.com/nathanpond/Epistrel/blob/main/docs/evals/INDEX.md)). M11 moved the fingerprints again. The exit certification (#819) is now in v2, so v0.4.0, v0.4.1 and v0.4.2 ship uncertified (ADR-208). v0.4.1 and v0.4.2 each moved the fingerprints again (`MODEL_CALL_REVISION` is now 6).
+- **No preset is certified on `main` right now.** Standard, Full and Max were certified on `claude-haiku-5-5` in M7. M8 changed every preset's fingerprint (#760), which voided those records ([`docs/evals/INDEX.md`](https://github.com/nathanpond/Epistrel/blob/main/docs/evals/INDEX.md)). M11 moved the fingerprints again. The exit certification (#819) is now in v2, so v0.4.0 through v0.4.3 ship uncertified (ADR-208). Each of v0.4.1–v0.4.3 moved the fingerprints again (`MODEL_CALL_REVISION` is now 7).
 - **Some quality targets still miss on real models.** False contradictions, summary faithfulness, run-to-run variance and instruction following all fall short. Those are model problems, not engine bugs, so they belong to M11, the performance-tuning milestone (#747, #748, #749 and friends).
 - **The image checker isn't certified.** With `claude-haiku-5-5` as the checker, the nudity check missed nothing, but it flagged 9.8% of clean images, against a 10% limit. That counts as a fail, because the rule adds the run-to-run spread before comparing (9.8% + 0.8% is over 10%). The minors check can only be certified by an outside attestation, so for now it's an uncertified backstop (ADR-182).
 - **Retrieval is slower on GitHub's runners than our budget allows.** At 50,000 memories, a search takes about 290 ms against a 150 ms budget. On a local Mac it took about 119 ms ([`docs/perf.md`](https://github.com/nathanpond/Epistrel/blob/main/docs/perf.md)). M10 brings the runner figure down to 200 ms (#868), and treats runner numbers as reported, not pass/fail (#793).
@@ -102,7 +102,7 @@ We'd rather you hear it here than find out the hard way.
 | M9: Consumer requests | done | [milestone/14](https://github.com/nathanpond/Epistrel/milestone/14) |
 | M10: Bug fixes & testing | done | [milestone/10](https://github.com/nathanpond/Epistrel/milestone/10) |
 | M11: Performance tuning | done (v0.4.0) | [milestone/12](https://github.com/nathanpond/Epistrel/milestone/12) |
-| M12: Real-use fixes | in progress (most of it in v0.4.2) | [milestone/15](https://github.com/nathanpond/Epistrel/milestone/15) |
+| M12: Real-use fixes | in progress (verified round 9; shipped through v0.4.3) | [milestone/15](https://github.com/nathanpond/Epistrel/milestone/15) |
 | M13: Audit | planned | [milestone/11](https://github.com/nathanpond/Epistrel/milestone/11) |
 | v2 | planned | [milestone/13](https://github.com/nathanpond/Epistrel/milestone/13) |
 
